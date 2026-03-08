@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TextForge — AI Text Organizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --border: #2a2a2a;
+    --accent: #e8ff47;
+    --accent2: #ff6b35;
+    --text: #f0f0f0;
+    --muted: #666;
+    --success: #47ffb2;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  header {
+    position: relative;
+    z-index: 1;
+    padding: 32px 48px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 42px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .tagline {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .badge {
+    margin-left: auto;
+    background: var(--accent);
+    color: #000;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    padding: 4px 10px;
+    text-transform: uppercase;
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    height: calc(100vh - 97px);
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  .panel:last-child { border-right: none; }
+
+  .panel-header {
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  .panel-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-label .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+
+  .panel-label .dot.active { background: var(--accent); }
+  .panel-label .dot.output { background: var(--success); }
+
+  .char-count {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  textarea {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13.5px;
+    line-height: 1.7;
+    padding: 28px;
+    resize: none;
+    letter-spacing: 0.2px;
+  }
+
+  textarea::placeholder { color: #333; }
+
+  .output-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 28px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--text);
+    white-space: pre-wrap;
+  }
+
+  .output-area::-webkit-scrollbar { width: 4px; }
+  .output-area::-webkit-scrollbar-track { background: transparent; }
+  .output-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .output-area h1, .output-area h2, .output-area h3 {
+    font-family: 'Bebas Neue', sans-serif;
+    letter-spacing: 1.5px;
+    color: var(--accent);
+    margin: 20px 0 8px;
+  }
+  .output-area h1 { font-size: 28px; }
+  .output-area h2 { font-size: 22px; }
+  .output-area h3 { font-size: 18px; color: var(--accent2); }
+
+  .output-area p { margin-bottom: 12px; }
+
+  .output-area ul, .output-area ol {
+    margin: 8px 0 12px 20px;
+  }
+
+  .output-area li { margin-bottom: 4px; }
+
+  .output-area strong { color: var(--accent2); font-weight: 500; }
+
+  .output-area blockquote {
+    border-left: 2px solid var(--accent);
+    padding-left: 16px;
+    color: var(--muted);
+    font-style: italic;
+    margin: 12px 0;
+  }
+
+  .placeholder-msg {
+    color: #2a2a2a;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 12px;
+    text-align: center;
+  }
+
+  .placeholder-msg .icon { font-size: 32px; opacity: 0.3; }
+
+  /* Bottom controls */
+  .controls-bar {
+    padding: 16px 28px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .format-select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 8px 12px;
+    outline: none;
+    cursor: pointer;
+    flex: 1;
+  }
+
+  .format-select:focus { border-color: var(--accent); }
+
+  .btn-organize {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    letter-spacing: 2px;
+    padding: 8px 28px;
+    cursor: pointer;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+
+  .btn-organize:hover { background: #fff; transform: translateY(-1px); }
+  .btn-organize:active { transform: translateY(0); }
+  .btn-organize:disabled { background: #2a2a2a; color: var(--muted); cursor: not-allowed; transform: none; }
+
+  .btn-clear {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 8px 14px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.15s;
+  }
+
+  .btn-clear:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  .output-controls {
+    padding: 16px 28px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .btn-copy {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 8px 14px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.15s;
+    flex: 1;
+  }
+
+  .btn-copy:hover { border-color: var(--success); color: var(--success); }
+  .btn-copy.copied { border-color: var(--success); color: var(--success); }
+
+  /* Loading animation */
+  .loading-bar {
+    height: 2px;
+    background: var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .loading-bar::after {
+    content: '';
+    position: absolute;
+    left: -40%;
+    top: 0;
+    height: 100%;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: slide 1s linear infinite;
+  }
+
+  @keyframes slide {
+    from { left: -40%; }
+    to { left: 100%; }
+  }
+
+  .hidden { display: none; }
+
+  /* Streaming cursor */
+  .streaming-cursor::after {
+    content: '▋';
+    color: var(--accent);
+    animation: blink 0.7s infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  @media (max-width: 768px) {
+    main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; height: auto; }
+    header { padding: 20px 24px; }
+    .logo { font-size: 32px; }
+    .panel { height: 50vh; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">TextForge</div>
+  <div class="tagline">AI Text Organizer</div>
+  <div class="badge">Powered by Claude</div>
+</header>
+
+<main>
+  <!-- Input Panel -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-label">
+        <div class="dot active" id="inputDot"></div>
+        Raw Input
+      </div>
+      <div class="char-count" id="charCount">0 chars</div>
+    </div>
+
+    <textarea
+      id="inputText"
+      placeholder="Paste your messy, unstructured text here...
+
+notes from meeting today. john said we need to push the deadline to friday. also marketing wants new banner. budget is 5k. sarah will handle design. need to confirm with client by tuesday. also remember team lunch wednesday 1pm. Q3 report due end of month dont forget"
+    ></textarea>
+
+    <div class="controls-bar">
+      <select class="format-select" id="formatSelect">
+        <option value="auto">Auto-detect format</option>
+        <option value="report">Formal Report</option>
+        <option value="bullets">Bullet Points</option>
+        <option value="notes">Clean Notes</option>
+        <option value="email">Email Draft</option>
+        <option value="summary">Summary</option>
+        <option value="tasks">Action Items / Tasks</option>
+        <option value="structured">Structured Article</option>
+      </select>
+      <button class="btn-clear" id="clearBtn">Clear</button>
+      <button class="btn-organize" id="organizeBtn">FORGE</button>
+    </div>
+  </div>
+
+  <!-- Output Panel -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-label">
+        <div class="dot output" id="outputDot"></div>
+        Organized Output
+      </div>
+    </div>
+
+    <div class="loading-bar hidden" id="loadingBar"></div>
+
+    <div class="output-area" id="outputArea">
+      <div class="placeholder-msg" id="placeholderMsg">
+        <div class="icon">⚡</div>
+        <div>Paste your text and hit FORGE<br>to organize it with AI</div>
+      </div>
+    </div>
+
+    <div class="output-controls">
+      <button class="btn-copy" id="copyBtn">Copy Output</button>
+    </div>
+  </div>
+</main>
+
+<script>
+  const inputText = document.getElementById('inputText');
+  const outputArea = document.getElementById('outputArea');
+  const organizeBtn = document.getElementById('organizeBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const charCount = document.getElementById('charCount');
+  const loadingBar = document.getElementById('loadingBar');
+  const placeholderMsg = document.getElementById('placeholderMsg');
+  const formatSelect = document.getElementById('formatSelect');
+
+  let outputText = '';
+
+  inputText.addEventListener('input', () => {
+    const len = inputText.value.length;
+    charCount.textContent = len.toLocaleString() + ' chars';
+  });
+
+  clearBtn.addEventListener('click', () => {
+    inputText.value = '';
+    charCount.textContent = '0 chars';
+    outputArea.innerHTML = '<div class="placeholder-msg" id="placeholderMsg"><div class="icon">⚡</div><div>Paste your text and hit FORGE<br>to organize it with AI</div></div>';
+    outputText = '';
+  });
+
+  copyBtn.addEventListener('click', () => {
+    if (!outputText) return;
+    navigator.clipboard.writeText(outputText).then(() => {
+      copyBtn.textContent = 'Copied ✓';
+      copyBtn.classList.add('copied');
+      setTimeout(() => {
+        copyBtn.textContent = 'Copy Output';
+        copyBtn.classList.remove('copied');
+      }, 2000);
+    });
+  });
+
+  const formatInstructions = {
+    auto: "Analyze the text and choose the most appropriate format automatically.",
+    report: "Format as a formal professional report with clear headings, sections, and paragraphs.",
+    bullets: "Organize into clean bullet points grouped under relevant headings.",
+    notes: "Format as clean, readable notes with clear structure.",
+    email: "Rewrite as a professional email with subject, greeting, body, and sign-off.",
+    summary: "Write a concise, well-structured summary of the key points.",
+    tasks: "Extract and list all action items and tasks clearly with owners if mentioned.",
+    structured: "Format as a well-structured article with introduction, sections, and conclusion."
+  };
+
+  organizeBtn.addEventListener('click', async () => {
+    const text = inputText.value.trim();
+    if (!text) {
+      inputText.focus();
+      return;
+    }
+
+    const format = formatSelect.value;
+    const formatHint = formatInstructions[format];
+
+    organizeBtn.disabled = true;
+    organizeBtn.textContent = 'FORGING...';
+    loadingBar.classList.remove('hidden');
+    outputText = '';
+
+    const outputDiv = document.createElement('div');
+    outputDiv.className = 'streaming-cursor';
+    outputArea.innerHTML = '';
+    outputArea.appendChild(outputDiv);
+
+    try {
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          stream: true,
+          system: `You are a professional text organizer. Your job is to take raw, messy, unstructured text and transform it into clean, well-formatted, readable content.
+
+Format instruction: ${formatHint}
+
+Rules:
+- Use markdown formatting (## for headings, **bold** for emphasis, - for bullets)
+- Preserve all original information — don't add or remove facts
+- Fix grammar, spelling, and punctuation
+- Group related information logically
+- Be concise but complete
+- Output ONLY the organized text, no preamble or explanation`,
+          messages: [
+            { role: 'user', content: `Please organize this text:\n\n${text}` }
+          ]
+        })
+      });
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let rawOutput = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n');
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6);
+            if (data === '[DONE]') continue;
+            try {
+              const parsed = JSON.parse(data);
+              if (parsed.type === 'content_block_delta' && parsed.delta?.text) {
+                rawOutput += parsed.delta.text;
+                outputText = rawOutput;
+                outputDiv.innerHTML = renderMarkdown(rawOutput);
+              }
+            } catch (e) {}
+          }
+        }
+      }
+
+      outputDiv.classList.remove('streaming-cursor');
+
+    } catch (err) {
+      outputArea.innerHTML = `<div style="color: var(--accent2); font-family: 'DM Mono', monospace; font-size: 12px; padding: 20px;">Error: ${err.message}</div>`;
+    } finally {
+      organizeBtn.disabled = false;
+      organizeBtn.textContent = 'FORGE';
+      loadingBar.classList.add('hidden');
+    }
+  });
+
+  function renderMarkdown(text) {
+    return text
+      .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+      .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+      .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>')
+      .replace(/^- (.+)$/gm, '<li>$1</li>')
+      .replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>')
+      .replace(/^\d+\. (.+)$/gm, '<li>$1</li>')
+      .replace(/\n\n/g, '</p><p>')
+      .replace(/^(?!<[hul]|<block)(.+)$/gm, '<p>$1</p>')
+      .replace(/<p><\/p>/g, '');
+  }
+</script>
+</body>
+</html>
